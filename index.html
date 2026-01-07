@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub - Learning App</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { BookOpen, Upload, Search, Trash2, Download, Eye, FolderOpen, Plus, X } = lucide;
+
+        function StudyHub() {
+          const [notes, setNotes] = React.useState([]);
+          const [subjects, setSubjects] = React.useState(['Mathematics', 'Science', 'English', 'History', 'Computer Science']);
+          const [selectedSubject, setSelectedSubject] = React.useState('All');
+          const [searchTerm, setSearchTerm] = React.useState('');
+          const [showUploadModal, setShowUploadModal] = React.useState(false);
+          const [showNoteModal, setShowNoteModal] = React.useState(false);
+          const [selectedNote, setSelectedNote] = React.useState(null);
+          const [newSubject, setNewSubject] = React.useState('');
+          
+          const [uploadForm, setUploadForm] = React.useState({
+            title: '',
+            subject: 'Mathematics',
+            description: '',
+            file: null,
+            fileName: ''
+          });
+
+          React.useEffect(() => {
+            const savedNotes = localStorage.getItem('studyhub-notes');
+            const savedSubjects = localStorage.getItem('studyhub-subjects');
+            if (savedNotes) setNotes(JSON.parse(savedNotes));
+            if (savedSubjects) setSubjects(JSON.parse(savedSubjects));
+          }, []);
+
+          React.useEffect(() => {
+            localStorage.setItem('studyhub-notes', JSON.stringify(notes));
+          }, [notes]);
+
+          React.useEffect(() => {
+            localStorage.setItem('studyhub-subjects', JSON.stringify(subjects));
+          }, [subjects]);
+
+          const handleFileChange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = (event) => {
+                setUploadForm({
+                  ...uploadForm,
+                  file: event.target.result,
+                  fileName: file.name
+                });
+              };
+              reader.readAsDataURL(file);
+            }
+          };
+
+          const handleUpload = () => {
+            if (uploadForm.title && uploadForm.subject && uploadForm.file) {
+              const newNote = {
+                id: Date.now(),
+                ...uploadForm,
+                uploadDate: new Date().toISOString(),
+                views: 0
+              };
+              setNotes([newNote, ...notes]);
+              setUploadForm({
+                title: '',
+                subject: 'Mathematics',
+                description: '',
+                file: null,
+                fileName: ''
+              });
+              setShowUploadModal(false);
+            }
+          };
+
+          const handleDelete = (id) => {
+            setNotes(notes.filter(note => note.id !== id));
+          };
+
+          const handleView = (note) => {
+            const updatedNotes = notes.map(n => 
+              n.id === note.id ? { ...n, views: n.views + 1 } : n
+            );
+            setNotes(updatedNotes);
+            setSelectedNote(note);
+            setShowNoteModal(true);
+          };
+
+          const handleDownload = (note) => {
+            const link = document.createElement('a');
+            link.href = note.file;
+            link.download = note.fileName;
+            link.click();
+          };
+
+          const addSubject = () => {
+            if (newSubject && !subjects.includes(newSubject)) {
+              setSubjects([...subjects, newSubject]);
+              setNewSubject('');
+            }
+          };
+
+          const filteredNotes = notes.filter(note => {
+            const matchesSubject = selectedSubject === 'All' || note.subject === selectedSubject;
+            const matchesSearch = note.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                 note.description.toLowerCase().includes(searchTerm.toLowerCase());
+            return matchesSubject && matchesSearch;
+          });
+
+          const getSubjectColor = (subject) => {
+            const colors = {
+              'Mathematics': 'bg-blue-100 text-blue-700',
+              'Science': 'bg-green-100 text-green-700',
+              'English': 'bg-purple-100 text-purple-700',
+              'History': 'bg-orange-100 text-orange-700',
+              'Computer Science': 'bg-pink-100 text-pink-700'
+            };
+            return colors[subject] || 'bg-gray-100 text-gray-700';
+          };
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
+              <div className="bg-white shadow-sm border-b">
+                <div className="max-w-7xl mx-auto px-4 py-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-indigo-600 p-2 rounded-lg">
+                        <BookOpen className="text-white" size={28} />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-bold text-gray-900">StudyHub</h1>
+                        <p className="text-sm text-gray-500">Your Digital Learning Companion</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setShowUploadModal(true)}
+                      className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition"
+                    >
+                      <Upload size={20} />
+                      Upload Notes
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-w-7xl mx-auto px-4 py-8">
+                <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
+                  <div className="flex flex-col md:flex-row gap-4">
+                    <div className="flex-1 relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+                      <input
+                        type="text"
+                        placeholder="Search notes..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <select
+                        value={selectedSubject}
+                        onChange={(e) => setSelectedSubject(e.target.value)}
+                        className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      >
+                        <option value="All">All Subjects</option>
+                        {subjects.map(subject => (
+                          <option key={subject} value={subject}>{subject}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    {subjects.map(subject => (
+                      <button
+                        key={subject}
+                        onClick={() => setSelectedSubject(subject)}
+                        className={`px-3 py-1 rounded-full text-sm font-medium transition ${
+                          selectedSubject === subject
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        {subject}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                  <div className="bg-white rounded-xl shadow-sm p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-500">Total Notes</p>
+                        <p className="text-3xl font-bold text-gray-900">{notes.length}</p>
+                      </div>
+                      <div className="bg-indigo-100 p-3 rounded-lg">
+                        <BookOpen className="text-indigo-600" size={24} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl shadow-sm p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-500">Subjects</p>
+                        <p className="text-3xl font-bold text-gray-900">{subjects.length}</p>
+                      </div>
+                      <div className="bg-green-100 p-3 rounded-lg">
+                        <FolderOpen className="text-green-600" size={24} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl shadow-sm p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-gray-500">Total Views</p>
+                        <p className="text-3xl font-bold text-gray-900">
+                          {notes.reduce((sum, note) => sum + note.views, 0)}
+                        </p>
+                      </div>
+                      <div className="bg-purple-100 p-3 rounded-lg">
+                        <Eye className="text-purple-600" size={24} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {filteredNotes.length === 0 ? (
+                  <div className="bg-white rounded-xl shadow-sm p-12 text-center">
+                    <BookOpen className="mx-auto text-gray-300 mb-4" size={64} />
+                    <h3 className="text-xl font-semibold text-gray-900 mb-2">No notes found</h3>
+                    <p className="text-gray-500 mb-6">Start by uploading your first note!</p>
+                    <button
+                      onClick={() => setShowUploadModal(true)}
+                      className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition"
+                    >
+                      Upload Notes
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredNotes.map(note => (
+                      <div key={note.id} className="bg-white rounded-xl shadow-sm hover:shadow-md transition overflow-hidden">
+                        <div className="p-6">
+                          <div className="flex items-start justify-between mb-3">
+                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${getSubjectColor(note.subject)}`}>
+                              {note.subject}
+                            </span>
+                            <button
+                              onClick={() => handleDelete(note.id)}
+                              className="text-gray-400 hover:text-red-500 transition"
+                            >
+                              <Trash2 size={18} />
+                            </button>
+                          </div>
+                          <h3 className="font-semibold text-lg text-gray-900 mb-2">{note.title}</h3>
+                          <p className="text-sm text-gray-600 mb-4 line-clamp-2">{note.description}</p>
+                          <div className="flex items-center justify-between text-xs text-gray-500 mb-4">
+                            <span>{new Date(note.uploadDate).toLocaleDateString()}</span>
+                            <span className="flex items-center gap-1">
+                              <Eye size={14} />
+                              {note.views} views
+                            </span>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleView(note)}
+                              className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition text-sm"
+                            >
+                              <Eye size={16} />
+                              View
+                            </button>
+                            <button
+                              onClick={() => handleDownload(note)}
+                              className="flex items-center justify-center gap-2 bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition text-sm"
+                            >
+                              <Download size={16} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {showUploadModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                  <div className="bg-white rounded-xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+                    <div className="p-6">
+                      <div className="flex items-center justify-between mb-6">
+                        <h2 className="text-2xl font-bold text-gray-900">Upload Notes</h2>
+                        <button
+                          onClick={() => setShowUploadModal(false)}
+                          className="text-gray-400 hover:text-gray-600"
+                        >
+                          <X size={24} />
+                        </button>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Title</label>
+                          <input
+                            type="text"
+                            value={uploadForm.title}
+                            onChange={(e) => setUploadForm({...uploadForm, title: e.target.value})}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                            placeholder="Enter note title"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Subject</label>
+                          <select
+                            value={uploadForm.subject}
+                            onChange={(e) => setUploadForm({...uploadForm, subject: e.target.value})}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                          >
+                            {subjects.map(subject => (
+                              <option key={subject} value={subject}>{subject}</option>
+                            ))}
+                          </select>
+                          <div className="flex gap-2 mt-2">
+                            <input
+                              type="text"
+                              value={newSubject}
+                              onChange={(e) => setNewSubject(e.target.value)}
+                              className="flex-1 px-3 py-1 text-sm border border-gray-300 rounded-lg"
+                              placeholder="Add new subject"
+                            />
+                            <button
+                              onClick={addSubject}
+                              className="bg-indigo-600 text-white px-3 py-1 rounded-lg hover:bg-indigo-700 text-sm"
+                            >
+                              <Plus size={16} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                          <textarea
+                            value={uploadForm.description}
+                            onChange={(e) => setUploadForm({...uploadForm, description: e.target.value})}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                            rows="3"
+                            placeholder="Brief description of the notes"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Upload File</label>
+                          <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-indigo-500 transition">
+                            <input
+                              type="file"
+                              onChange={handleFileChange}
+                              className="hidden"
+                              id="file-upload"
+                              accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
+                            />
+                            <label htmlFor="file-upload" className="cursor-pointer">
+                              <Upload className="mx-auto text-gray-400 mb-2" size={32} />
+                              <p className="text-sm text-gray-600">
+                                {uploadForm.fileName || 'Click to upload or drag and drop'}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1">PDF, DOC, TXT, PNG, JPG</p>
+                            </label>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={handleUpload}
+                          disabled={!uploadForm.title || !uploadForm.file}
+                          className="w-full bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition disabled:bg-gray-300 disabled:cursor-not-allowed font-medium"
+                        >
+                          Upload Notes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {showNoteModal && selectedNote && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                  <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                    <div className="p-6">
+                      <div className="flex items-center justify-between mb-6">
+                        <h2 className="text-2xl font-bold text-gray-900">{selectedNote.title}</h2>
+                        <button
+                          onClick={() => setShowNoteModal(false)}
+                          className="text-gray-400 hover:text-gray-600"
+                        >
+                          <X size={24} />
+                        </button>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="flex items-center gap-4">
+                          <span className={`px-3 py-1 rounded-full text-sm font-medium ${getSubjectColor(selectedNote.subject)}`}>
+                            {selectedNote.subject}
+                          </span>
+                          <span className="text-sm text-gray-500">
+                            {new Date(selectedNote.uploadDate).toLocaleDateString()}
+                          </span>
+                          <span className="text-sm text-gray-500 flex items-center gap-1">
+                            <Eye size={14} />
+                            {selectedNote.views} views
+                          </span>
+                        </div>
+
+                        <div>
+                          <h3 className="font-semibold text-gray-900 mb-2">Description</h3>
+                          <p className="text-gray-600">{selectedNote.description}</p>
+                        </div>
+
+                        <div>
+                          <h3 className="font-semibold text-gray-900 mb-2">File Preview</h3>
+                          {selectedNote.file.startsWith('data:image') ? (
+                            <img src={selectedNote.file} alt={selectedNote.title} className="w-full rounded-lg border" />
+                          ) : (
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+                              <BookOpen className="mx-auto text-gray-400 mb-2" size={48} />
+                              <p className="text-gray-600">File: {selectedNote.fileName}</p>
+                              <p className="text-sm text-gray-500 mt-1">Download to view full content</p>
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          onClick={() => handleDownload(selectedNote)}
+                          className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition font-medium"
+                        >
+                          <Download size={20} />
+                          Download Notes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        lucide.createIcons();
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<StudyHub />);
+    </script>
+</body>
+</html>
